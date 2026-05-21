@@ -1726,6 +1726,36 @@ small, .muted { color: var(--muted); }
   padding: 10px 12px;
 }
 
+.toast {
+  align-items: center;
+  background: #172033;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  bottom: 22px;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.24);
+  color: #ffffff;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 12px 14px;
+  position: fixed;
+  right: 22px;
+  z-index: 80;
+}
+
+.toast span {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.toast button {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  padding: 7px 9px;
+}
+
 .print-summary {
   display: none;
 }

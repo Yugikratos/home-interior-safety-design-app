@@ -50,13 +50,14 @@ function furnitureWithDefaults(item: FurnitureItem): FurnitureItem {
   return { ...item, rotationAngle: item.rotationAngle ?? 0 };
 }
 
-export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomId, onMapped }: {
+export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomId, onMapped, onNotify }: {
   token: string;
   projectId: number;
   blueprint?: Blueprint | null;
   rooms: Room[];
   focusRoomId: number | null;
   onMapped: () => void;
+  onNotify?: (message: string) => void;
 }) {
   const [blueprintUrl, setBlueprintUrl] = useState('');
   const [mode, setMode] = useState<MapperMode>('trace');
@@ -137,11 +138,15 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
         objectUrl = URL.createObjectURL(blob);
         setBlueprintUrl(objectUrl);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load blueprint for mapping'));
+      .catch((err) => {
+        const message = err instanceof Error ? err.message : 'Could not load blueprint for mapping';
+        setError(message);
+        onNotify?.(message);
+      });
     return () => {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [blueprint, isImage, projectId, token]);
+  }, [blueprint, isImage, onNotify, projectId, token]);
 
   useEffect(() => {
     updateImageFrame();
@@ -391,9 +396,11 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
       setStatus('Room mapping updated.');
       onMapped();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update room mapping');
+      const message = err instanceof Error ? err.message : 'Could not update room mapping';
+      setError(message);
+      onNotify?.(message);
     }
-  }, [onMapped, projectId, rooms, token]);
+  }, [onMapped, onNotify, projectId, rooms, token]);
 
   const persistFurniture = useCallback(async (roomId: number, furniture: FurnitureItem) => {
     setError('');
@@ -409,9 +416,11 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
       setStatus('Furniture position updated.');
       onMapped();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update furniture position');
+      const message = err instanceof Error ? err.message : 'Could not update furniture position';
+      setError(message);
+      onNotify?.(message);
     }
-  }, [onMapped, projectId, token]);
+  }, [onMapped, onNotify, projectId, token]);
 
   useEffect(() => {
     function updateInteraction(event: PointerEvent) {
@@ -549,11 +558,15 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
     const timeout = window.setTimeout(() => {
       api.roomLayoutScore(token, projectId, selectedRoom.id)
         .then(setLayoutScore)
-        .catch(() => setLayoutScore(null))
+        .catch((err) => {
+          const message = err instanceof Error ? err.message : 'Could not score room layout';
+          setError(message);
+          onNotify?.(message);
+        })
         .finally(() => setScoreLoading(false));
     }, 300);
     return () => window.clearTimeout(timeout);
-  }, [projectId, selectedRoom, selectedRoom?.furniture, furnitureOverrides, token]);
+  }, [onNotify, projectId, selectedRoom, selectedRoom?.furniture, furnitureOverrides, token]);
 
   async function addFurniture(room: Room, type: string) {
     setError('');
@@ -570,7 +583,9 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
       setStatus(`${type} added to ${room.name}.`);
       onMapped();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add furniture');
+      const message = err instanceof Error ? err.message : 'Could not add furniture';
+      setError(message);
+      onNotify?.(message);
     }
   }
 
@@ -585,7 +600,9 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
       setStatus('Furniture auto-arranged for this room.');
       onMapped();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not auto arrange furniture');
+      const message = err instanceof Error ? err.message : 'Could not auto arrange furniture';
+      setError(message);
+      onNotify?.(message);
     } finally {
       setArranging(false);
     }
@@ -633,7 +650,9 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
       setStatus('Furniture removed.');
       onMapped();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete furniture');
+      const message = err instanceof Error ? err.message : 'Could not delete furniture';
+      setError(message);
+      onNotify?.(message);
     }
   }
 
@@ -687,7 +706,9 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
       setStatus('Room mapping saved. Next step: review the 2D layout preview.');
       onMapped();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save room mapping');
+      const message = err instanceof Error ? err.message : 'Could not save room mapping';
+      setError(message);
+      onNotify?.(message);
     } finally {
       setSaving(false);
     }
@@ -724,7 +745,9 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
       setStatus('Traced room created. Next step: save preferences or review the 2D layout.');
       onMapped();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create traced room');
+      const message = err instanceof Error ? err.message : 'Could not create traced room';
+      setError(message);
+      onNotify?.(message);
     } finally {
       setSaving(false);
     }
@@ -741,7 +764,9 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
         : 'No room rectangles were detected. Try tracing rooms manually.');
       onMapped();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not auto detect rooms');
+      const message = err instanceof Error ? err.message : 'Could not auto detect rooms';
+      setError(message);
+      onNotify?.(message);
     } finally {
       setDetecting(false);
     }

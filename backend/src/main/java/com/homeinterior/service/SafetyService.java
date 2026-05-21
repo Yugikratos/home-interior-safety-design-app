@@ -1,6 +1,7 @@
 package com.homeinterior.service;
 
 import com.homeinterior.model.SafetyRecommendation;
+import com.homeinterior.dto.ProjectDtos.RoomLayoutScoreResponse;
 import com.homeinterior.model.FurnitureItem;
 import com.homeinterior.model.Room;
 import com.homeinterior.repository.FurnitureItemRepository;
@@ -13,11 +14,14 @@ import org.springframework.stereotype.Service;
 public class SafetyService {
     private final RoomRepository roomRepository;
     private final FurnitureItemRepository furnitureItemRepository;
+    private final LayoutScoringService layoutScoringService;
     private final ProjectService projectService;
 
-    public SafetyService(RoomRepository roomRepository, FurnitureItemRepository furnitureItemRepository, ProjectService projectService) {
+    public SafetyService(RoomRepository roomRepository, FurnitureItemRepository furnitureItemRepository,
+                         LayoutScoringService layoutScoringService, ProjectService projectService) {
         this.roomRepository = roomRepository;
         this.furnitureItemRepository = furnitureItemRepository;
+        this.layoutScoringService = layoutScoringService;
         this.projectService = projectService;
     }
 
@@ -32,6 +36,7 @@ public class SafetyService {
             addExitPathWarning(items, room, furniture);
             addOvercrowdingWarning(items, room, furniture);
             addOverlapWarnings(items, room, furniture);
+            addSpatialWarnings(items, projectId, email, room);
         });
         boolean hasKitchen = rooms.stream().anyMatch(room -> room.getType().toLowerCase().contains("kitchen"));
         items.add(new SafetyRecommendation("Fire extinguisher", "Place a fire extinguisher near the " + (hasKitchen ? "kitchen" : "main exit") + ".", true,
@@ -39,6 +44,17 @@ public class SafetyService {
         items.add(new SafetyRecommendation("Electrical safety", "Avoid overloading outlets and keep cords away from wet areas.", false,
                 "Low", "Cord management reduces trip and electrical hazards around furniture."));
         return items;
+    }
+
+    private void addSpatialWarnings(List<SafetyRecommendation> items, Long projectId, String email, Room room) {
+        RoomLayoutScoreResponse score = layoutScoringService.scoreRoom(projectId, room.getId(), email);
+        if (score.breakdown().safety() < 60) {
+            items.add(new SafetyRecommendation("Exit path", "Spatial pathfinding flags " + room.getName() + " as high risk.", true,
+                    "High", "A* movement analysis found a weak or blocked center-to-exit path."));
+        } else if (score.breakdown().spacing() < 65) {
+            items.add(new SafetyRecommendation("Electrical safety", "Improve spacing accuracy in " + room.getName() + ".", false,
+                    "Medium", "Furniture spacing is below the human-clearance target for this layout."));
+        }
     }
 
     private void addExitPathWarning(List<SafetyRecommendation> items, Room room, List<FurnitureItem> furniture) {

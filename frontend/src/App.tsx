@@ -6,39 +6,37 @@ import { TopHeader } from './components/TopHeader';
 import { Dashboard } from './pages/Dashboard';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import type { UserSession } from './types';
-
-const SESSION_KEY = 'home-design-session';
-
-function readSavedSession() {
-  const saved = localStorage.getItem(SESSION_KEY);
-  if (!saved) return null;
-
-  try {
-    const session = JSON.parse(saved) as UserSession;
-    return session.token ? session : null;
-  } catch {
-    localStorage.removeItem(SESSION_KEY);
-    return null;
-  }
-}
+import { clearSession, readSession, saveSession } from './utils/apiClient';
 
 export function App() {
-  const [session, setSession] = useState<UserSession | null>(readSavedSession);
+  const [session, setSession] = useState<UserSession | null>(readSession);
   const [view, setView] = useState<{ name: 'dashboard' } | { name: 'project'; id: number }>({ name: 'dashboard' });
   const [projectMeta, setProjectMeta] = useState<{ name: string; rooms: number; ready: boolean } | null>(null);
+  const [toast, setToast] = useState('');
 
   useEffect(() => {
-    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    else localStorage.removeItem(SESSION_KEY);
+    if (session) saveSession(session);
+    else clearSession();
   }, [session]);
 
   useEffect(() => {
-    api.setUnauthorizedHandler(() => setSession(null));
+    api.setUnauthorizedHandler((message) => setToast(message));
     return () => api.setUnauthorizedHandler(null);
   }, []);
 
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = window.setTimeout(() => setToast(''), 4500);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
+
   if (!session) {
-    return <AuthPage onAuth={setSession} />;
+    return (
+      <>
+        <AuthPage onAuth={setSession} />
+        {toast && <Toast message={toast} onDismiss={() => setToast('')} />}
+      </>
+    );
   }
 
   return (
@@ -73,9 +71,20 @@ export function App() {
               setProjectMeta(null);
             }}
             onProjectMeta={setProjectMeta}
+            onNotify={setToast}
           />
         )}
       </div>
+      {toast && <Toast message={toast} onDismiss={() => setToast('')} />}
+    </div>
+  );
+}
+
+function Toast({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  return (
+    <div className="toast" role="status" aria-live="polite">
+      <span>{message}</span>
+      <button type="button" onClick={onDismiss} aria-label="Dismiss notification">Dismiss</button>
     </div>
   );
 }

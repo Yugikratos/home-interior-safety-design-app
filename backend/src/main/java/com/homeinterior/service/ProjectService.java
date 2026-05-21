@@ -174,9 +174,12 @@ public class ProjectService {
         }
 
         List<BlueprintDetectionResponse> detections = requestBlueprintDetections(filePath);
+        if (detections.isEmpty()) {
+            return rooms(projectId);
+        }
         int existingRooms = roomRepository.findByProjectIdOrderByIdAsc(projectId).size();
         int index = 1;
-        for (BlueprintDetectionResponse detection : detections) {
+        for (BlueprintDetectionResponse detection : detections.stream().limit(8).toList()) {
             Room room = new Room();
             room.setProject(project);
             room.setName("Detected Room " + (existingRooms + index));

@@ -126,12 +126,22 @@ public class ProjectController {
 
     @PostMapping("/{id}/rooms/{roomId}/furniture/auto-arrange")
     public List<FurnitureResponse> autoArrangeFurniture(@PathVariable Long id, @PathVariable Long roomId, Principal principal) {
-        return projectService.autoArrangeFurniture(id, roomId, principal.getName());
+        return layoutScoringService.optimizeRoomLayout(id, roomId, principal.getName());
     }
 
     @GetMapping("/{id}/rooms/{roomId}/layout-score")
     public RoomLayoutScoreResponse roomLayoutScore(@PathVariable Long id, @PathVariable Long roomId, Principal principal) {
         return layoutScoringService.scoreRoom(id, roomId, principal.getName());
+    }
+
+    @PostMapping("/{id}/rooms/{roomId}/layout-optimize")
+    public List<FurnitureResponse> optimizeRoomLayout(@PathVariable Long id, @PathVariable Long roomId, Principal principal) {
+        return layoutScoringService.optimizeRoomLayout(id, roomId, principal.getName());
+    }
+
+    @GetMapping("/{id}/layout-suggestions")
+    public List<LayoutSuggestionResponse> houseLayoutSuggestions(@PathVariable Long id, Principal principal) {
+        return layoutScoringService.houseSuggestions(id, principal.getName());
     }
 
     @GetMapping("/{id}/preferences")

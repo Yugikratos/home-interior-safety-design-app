@@ -12,11 +12,12 @@ import { SuggestionsView } from '../components/SuggestionsView';
 import { WorkflowSteps } from '../components/WorkflowSteps';
 import type { DesignSuggestion, ProjectDetail, Room, SafetyRecommendation } from '../types';
 
-export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta }: {
+export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta, onNotify }: {
   token: string;
   projectId: number;
   onBack: () => void;
   onProjectMeta?: (meta: { name: string; rooms: number; ready: boolean }) => void;
+  onNotify?: (message: string) => void;
 }) {
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [suggestions, setSuggestions] = useState<DesignSuggestion[]>([]);
@@ -46,19 +47,25 @@ export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta }: {
           setSafety(data);
           setSafetyError('');
         })
-        .catch((err) => setSafetyError(err instanceof Error ? err.message : 'Could not load safety recommendations'));
+        .catch((err) => {
+          const message = err instanceof Error ? err.message : 'Could not load safety recommendations';
+          setSafetyError(message);
+          onNotify?.(message);
+        });
     } else {
       setSafety([]);
       setSafetyError('');
     }
-  }, [projectId, token]);
+  }, [onNotify, projectId, token]);
 
   useEffect(() => {
     load().catch((err) => {
-      setError(err.message);
+      const message = err instanceof Error ? err.message : 'Could not load project workspace';
+      setError(message);
+      onNotify?.(message);
       setLoading(false);
     });
-  }, [load]);
+  }, [load, onNotify]);
 
   useEffect(() => {
     if (!detail) return;
@@ -86,7 +93,9 @@ export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta }: {
       setSuggestions(data);
       scrollToSuggestions();
     } catch (err) {
-      setSuggestionError(err instanceof Error ? err.message : 'Could not generate suggestions');
+      const message = err instanceof Error ? err.message : 'Could not generate suggestions';
+      setSuggestionError(message);
+      onNotify?.(message);
     } finally {
       setSuggestionsLoading(false);
     }
@@ -149,7 +158,7 @@ export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta }: {
             </div>
           </div>
           <div ref={mapperRef} className="scroll-target">
-            <BlueprintMapper token={token} projectId={projectId} blueprint={detail.project.blueprint} rooms={detail.rooms} focusRoomId={focusMapRoomId} onMapped={load} />
+            <BlueprintMapper token={token} projectId={projectId} blueprint={detail.project.blueprint} rooms={detail.rooms} focusRoomId={focusMapRoomId} onMapped={load} onNotify={onNotify} />
           </div>
         </section>
         <RoomsPanel token={token} projectId={projectId} rooms={detail.rooms} onEdit={setEditingRoom} onChanged={load} onMapRoom={focusRoomMapping} />

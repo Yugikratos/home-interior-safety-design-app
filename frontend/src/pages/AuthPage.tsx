@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { api } from '../api';
 import type { UserSession } from '../types';
+import { saveSession } from '../utils/apiClient';
 
 export function AuthPage({ onAuth }: { onAuth: (session: UserSession) => void }) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -16,6 +17,7 @@ export function AuthPage({ onAuth }: { onAuth: (session: UserSession) => void })
       const session = mode === 'login'
         ? await api.login({ email, password })
         : await api.register({ name, email, password });
+      saveSession(session);
       onAuth(session);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed');

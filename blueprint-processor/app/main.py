@@ -68,7 +68,7 @@ def overlaps_existing(box: tuple[int, int, int, int], boxes: list[tuple[int, int
         overlap_width = max(0, min(x + width, ex + ew) - max(x, ex))
         overlap_height = max(0, min(y + height, ey + eh) - max(y, ey))
         overlap = overlap_width * overlap_height
-        if overlap > area * 0.55:
+        if overlap > area * 0.6:
             return True
     return False
 
@@ -102,17 +102,18 @@ async def process_blueprint(file: UploadFile = File(...)) -> list[Detection]:
 
     room_mask = cv2.morphologyEx(cv2.bitwise_or(dilated_edges, wall_mask), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8), iterations=2)
     contours, _ = cv2.findContours(room_mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+    candidates: list[tuple[Detection, tuple[int, int, int, int]]] = []
     detections: list[Detection] = []
     accepted_boxes: list[tuple[int, int, int, int]] = []
     image_area = float(width * height)
 
     for contour in contours:
         area = cv2.contourArea(contour)
-        if area < image_area * 0.004 or area > image_area * 0.7:
+        if area < image_area * 0.006 or area > image_area * 0.55:
             continue
 
         x, y, box_width, box_height = cv2.boundingRect(contour)
-        if box_width < width * 0.04 or box_height < height * 0.04:
+        if box_width < width * 0.05 or box_height < height * 0.05:
             continue
 
         aspect_ratio = box_width / max(box_height, 1)
@@ -124,19 +125,23 @@ async def process_blueprint(file: UploadFile = File(...)) -> list[Detection]:
         rectangularity = area / float(box_width * box_height)
         if rectangularity < 0.42 or len(approx) > 10:
             continue
-        if overlaps_existing((x, y, box_width, box_height), accepted_boxes):
-            continue
 
         confidence = detection_confidence(area, image_area, rectangularity, len(approx))
-        accepted_boxes.append((x, y, box_width, box_height))
-
-        detections.append(Detection(
+        candidates.append((Detection(
             xPercent=round((x / width) * 100, 2),
             yPercent=round((y / height) * 100, 2),
             widthPercent=round((box_width / width) * 100, 2),
             heightPercent=round((box_height / height) * 100, 2),
             confidence=round(confidence, 2),
-        ))
+        ), (x, y, box_width, box_height)))
 
-    detections.sort(key=lambda item: item.confidence, reverse=True)
-    return detections[:12]
+    candidates.sort(key=lambda item: item[0].confidence, reverse=True)
+    for detection, box in candidates:
+        if overlaps_existing(box, accepted_boxes):
+            continue
+        accepted_boxes.append(box)
+        detections.append(detection)
+        if len(detections) >= 8:
+            break
+
+    return detections

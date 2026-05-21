@@ -1,6 +1,6 @@
 # Home Interior & Safety Design App
 
-Phase 2 MVP for uploading home blueprints, detecting likely room areas from image blueprints, tracing rooms manually, refining mapped rooms, arranging furniture interactively or automatically, then viewing layout-aware interior suggestions, safety recommendations, a polished 2D SVG layout, and a printable design summary.
+Phase 3 Spatial Intelligence MVP for uploading home blueprints, detecting likely room areas from image blueprints, tracing rooms manually, refining mapped rooms, arranging furniture interactively or automatically, then viewing spatially aware interior suggestions, safety recommendations, a polished 2D SVG layout, and a printable design summary.
 
 ## 1. Overview
 
@@ -16,14 +16,15 @@ Phase 2 MVP for uploading home blueprints, detecting likely room areas from imag
 - Provides an OpenCV blueprint processing service with edge detection, Hough line wall detection, enclosed contour filtering, and confidence scoring.
 - Supports interactive furniture placement inside mapped rooms.
 - Lets users drag, resize, rotate, and delete furniture items with persisted percentage coordinates.
-- Auto-arranges furniture by room type using percentage coordinates.
-- Scores each mapped room layout in real time from furniture utilization, spacing, wall alignment, and safety.
+- Auto-arranges furniture by scoring multiple candidate layouts and choosing the strongest option.
+- Scores each mapped room layout in real time from room-grid occupancy, A* pathfinding, human spacing, wall alignment, movement flow, and safety.
+- Generates house-level layout suggestions across room relationships.
 - Keeps unmapped rooms visible in a fallback area when only some rooms are mapped.
 - Provides a printable browser summary for project handoff.
 
-### 1.2 Phase 2 Scope
+### 1.2 Phase 3 Scope
 
-- Included: React web app, Spring Boot API, PostgreSQL, JWT auth, local uploads, OpenCV-based room detection for PNG/JPG blueprints, manual room tracing, manual blueprint mapping, interactive furniture layout editing, auto furniture arrangement, live room layout scoring, layout-aware suggestions, layout-based safety checks, 2D visualization, printable summary.
+- Included: React web app, Spring Boot API, PostgreSQL, JWT auth, local uploads, OpenCV-based room detection for PNG/JPG blueprints, manual room tracing, manual blueprint mapping, interactive furniture layout editing, spatial layout optimization, live room-grid scoring, A* center-to-exit pathfinding, human spacing rules, house-level relationship checks, spatially aware suggestions, layout-based safety checks, 2D visualization, printable summary.
 - Not included: AI models, ML training, door/window detection, 3D visualization, mobile app, cloud file storage, PDF auto-detection.
 
 ## 2. Architecture
@@ -150,7 +151,7 @@ Frontend npm commands use `frontend/package.json`. If you are at the repo root, 
 - Map room rectangles over uploaded PNG/JPG blueprints.
 - Refine mapped rooms with drag, resize handles, snapping, alignment guides, and soft overlap warnings.
 - Add or auto-arrange furniture in selected mapped rooms, then adjust furniture with drag, resize, rotate, and delete controls.
-- Review live room scores for space utilization, spacing, wall alignment, and safety while editing furniture.
+- Review live room scores for space utilization, spacing accuracy, wall alignment, movement flow, and path safety while editing furniture.
 - Print a project summary from the browser.
 
 ### 5.2 Frontend UX
@@ -169,7 +170,7 @@ Frontend npm commands use `frontend/package.json`. If you are at the repo root, 
 - Mapping precision: mapped room coordinates use the exact rendered blueprint image bounds, not the surrounding canvas.
 - Room editing: mapped rooms can be selected, dragged, resized from corners, snapped to grid/edges, and persisted.
 - Furniture editing: selected mapped rooms expose an Add Furniture panel for Bed, Sofa, Table, Wardrobe, and TV unit. Furniture can be auto-arranged, selected, dragged within room bounds, resized, rotated, deleted, and reloaded from the backend.
-- Layout intelligence: selected mapped rooms show a debounced live score card and structured suggestions such as overlap warnings, wall alignment improvements, unused-space suggestions, and center-path safety risks.
+- Spatial intelligence: selected mapped rooms show a debounced live score card backed by room-grid occupancy, A* pathfinding, human spacing rules, overlap checks, wall alignment, layout optimization, and structured improvement suggestions.
 - Export summary: browser print support with project details, rooms, preferences, suggestions, safety checklist, and printable layout.
 
 ## 6. API Reference
@@ -203,6 +204,8 @@ All project APIs require a JWT bearer token. Missing or invalid tokens return `4
 - `DELETE /projects/{id}/rooms/{roomId}/furniture/{furnitureId}`
 - `POST /projects/{id}/rooms/{roomId}/furniture/auto-arrange`
 - `GET /projects/{id}/rooms/{roomId}/layout-score`
+- `POST /projects/{id}/rooms/{roomId}/layout-optimize`
+- `GET /projects/{id}/layout-suggestions`
 - `GET /projects/{id}/preferences`
 - `POST /projects/{id}/preferences`
 - `GET /projects/{id}/suggestions`
@@ -222,7 +225,9 @@ All project APIs require a JWT bearer token. Missing or invalid tokens return `4
 - Furniture is constrained to remain inside room bounds.
 - Auto Arrange replaces the selected room's furniture with a room-type-specific starter layout.
 - Layout scoring returns `overallScore`, `space`, `spacing`, `alignment`, `safety`, unused-space percentage, and structured `warning`, `improve`, or `suggestion` messages.
-- Safety checks include smoke detector coverage, extinguisher placement, exit path clearance, furniture overlap, and overcrowding.
+- Spatial scoring divides each room into a 24x24 grid, marks furniture as obstacles, and runs A* from room center to a boundary exit.
+- Layout optimization generates multiple candidate furniture layouts, scores them, and persists the best layout.
+- Safety checks include smoke detector coverage, extinguisher placement, A* exit path clearance, furniture overlap, human spacing, movement flow, and overcrowding.
 - Supported room types: Bedroom, Living room, Kitchen, Bathroom, Dining room.
 - Supported styles: Modern, Minimal, Classic, Industrial.
 - Supported budgets: Low, Medium, High.
@@ -280,11 +285,11 @@ Expected checks:
 
 ## 9. Demo Flow
 
-Register -> Login -> Create Project -> Upload Blueprint -> Auto Detect Rooms or Trace Rooms From Blueprint -> Refine Room Position With Drag/Resize -> Add Furniture or Auto Arrange -> Drag/Resize/Rotate Furniture -> Watch Room Score and Live Suggestions -> Save Preferences -> Generate Suggestions -> View Safety Recommendations -> View 2D Layout -> Print Summary.
+Register -> Login -> Create Project -> Upload Blueprint -> Auto Detect Rooms or Trace Rooms From Blueprint -> Refine Room Position With Drag/Resize -> Add Furniture or Auto Arrange -> Drag/Resize/Rotate Furniture -> Watch Spatial Room Score and Live Suggestions -> Save Preferences -> Generate Suggestions -> View Safety Recommendations -> View 2D Layout -> Print Summary.
 
 ## 10. Sample Screenshots
 
-Screenshots can be added under the `assets/` folder after running the Phase 2 walkthrough.
+Screenshots can be added under the `assets/` folder after running the Phase 3 walkthrough.
 
 ### Dashboard
 
@@ -314,7 +319,7 @@ Screenshots can be added under the `assets/` folder after running the Phase 2 wa
 
 ![Blueprint Tracing](assets/blueprint-tracing.png)
 
-### Phase 2 Result Dashboard
+### Phase 3 Result Dashboard
 
 ![Result Dashboard](assets/result-dashboard.png)
 
