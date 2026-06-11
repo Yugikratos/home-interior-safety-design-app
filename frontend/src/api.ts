@@ -11,6 +11,10 @@ export const api = {
     fetchJson<UserSession>('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload: { email: string; password: string }) =>
     fetchJson<UserSession>('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+    fetchWithAuth<void>('/account/password', { method: 'PUT', body: JSON.stringify(payload) }),
+  updateProfile: (payload: { name: string }) =>
+    fetchWithAuth<{ userId: number; name: string; email: string }>('/account/profile', { method: 'PUT', body: JSON.stringify(payload) }),
   projects: (_token: string) => fetchWithAuth<Project[]>('/projects'),
   createProject: (token: string, payload: { name: string; description: string }) =>
     fetchWithAuth<Project>('/projects', { method: 'POST', body: JSON.stringify(payload) }),

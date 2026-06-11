@@ -5,9 +5,13 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/home_design}
     username: ${SPRING_DATASOURCE_USERNAME:home_design}
     password: ${SPRING_DATASOURCE_PASSWORD:home_design_password}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 10000
   jpa:
     hibernate:
-      ddl-auto: update
+      # Set SPRING_JPA_HIBERNATE_DDL_AUTO=validate in production once the schema is stable.
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
     open-in-view: false
     properties:
       hibernate:
@@ -16,10 +20,29 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 10MB
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  shutdown: graceful
+  compression:
+    enabled: true
+    mime-types: application/json,text/plain
+    min-response-size: 1024
+  error:
+    include-message: never
+    include-stacktrace: never
 
 app:
   jwt-secret: ${JWT_SECRET:change-this-development-secret-to-a-long-random-value}
-  jwt-expiration-ms: 86400000
+  jwt-expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   upload-dir: ${UPLOAD_DIR:uploads}
+  # Comma-separated list of allowed browser origins.
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
   blueprint-processor-url: ${BLUEPRINT_PROCESSOR_URL:http://localhost:8000}
+  auth-rate-limit-per-minute: ${AUTH_RATE_LIMIT_PER_MINUTE:30}
+
+logging:
+  level:
+    root: info
+    org.hibernate.SQL: warn

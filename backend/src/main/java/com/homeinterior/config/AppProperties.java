@@ -9,6 +9,7 @@ public class AppProperties {
     private String uploadDir;
     private String frontendOrigin;
     private String blueprintProcessorUrl;
+    private int authRateLimitPerMinute = 30;
 
     public String getJwtSecret() { return jwtSecret; }
     public void setJwtSecret(String jwtSecret) { this.jwtSecret = jwtSecret; }
@@ -20,4 +21,6 @@ public class AppProperties {
     public void setFrontendOrigin(String frontendOrigin) { this.frontendOrigin = frontendOrigin; }
     public String getBlueprintProcessorUrl() { return blueprintProcessorUrl; }
     public void setBlueprintProcessorUrl(String blueprintProcessorUrl) { this.blueprintProcessorUrl = blueprintProcessorUrl; }
+    public int getAuthRateLimitPerMinute() { return authRateLimitPerMinute; }
+    public void setAuthRateLimitPerMinute(int authRateLimitPerMinute) { this.authRateLimitPerMinute = authRateLimitPerMinute; }
 }

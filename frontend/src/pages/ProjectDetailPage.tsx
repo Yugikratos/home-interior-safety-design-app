@@ -84,6 +84,15 @@ export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta, onN
     return () => window.removeEventListener('home-design-generate', listener);
   });
 
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const target = (event as CustomEvent<string>).detail;
+      document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    window.addEventListener('home-design-nav', listener);
+    return () => window.removeEventListener('home-design-nav', listener);
+  }, []);
+
   async function generateSuggestions() {
     if (!detail || detail.rooms.length === 0 || !detail.preference) return;
     setSuggestionError('');
@@ -122,8 +131,20 @@ export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta, onN
   if (!detail) {
     return (
       <main className="page">
-        <button className="text-button" onClick={onBack}>Back to projects</button>
-        <div className="empty-state">{error || 'Loading project workspace...'}</div>
+        <button className="text-button" onClick={onBack}>&larr; Back to projects</button>
+        {error ? (
+          <div className="empty-state">{error}</div>
+        ) : (
+          <div className="project-grid" aria-label="Loading project workspace">
+            {[0, 1, 2].map((index) => (
+              <div key={index} className="project-card skeleton-card" aria-hidden="true">
+                <div className="skeleton-line lg w-40" />
+                <div className="skeleton-line w-70" />
+                <div className="skeleton-line w-55" />
+              </div>
+            ))}
+          </div>
+        )}
       </main>
     );
   }
@@ -135,9 +156,9 @@ export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta, onN
 
   return (
     <main className="page">
-      <button className="text-button" onClick={onBack}>Back to projects</button>
+      <button className="text-button" onClick={onBack}>&larr; Back to projects</button>
       {error && <p className="error">{error}</p>}
-      {loading && <div className="empty-state">Refreshing project data...</div>}
+      {loading && <div className="refresh-indicator" role="status">Refreshing project data...</div>}
       <WorkflowSteps hasBlueprint={hasBlueprint} hasRooms={hasRooms} hasPreference={hasPreference} />
       <section className="planner-workspace">
         <MappingToolbar blueprint={detail.project.blueprint} />
@@ -149,15 +170,10 @@ export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta, onN
               <p>Trace rooms directly on the blueprint or map existing rooms to the plan.</p>
             </div>
             <div className="canvas-actions">
-              <button type="button" aria-label="Zoom out">-</button>
-              <button type="button" aria-label="Reset zoom">100%</button>
-              <button type="button" aria-label="Zoom in">+</button>
-              <button type="button">Undo</button>
-              <button type="button">Redo</button>
-              <button type="button" onClick={() => setFocusMapRoomId(null)}>Reset Mapping</button>
+              <button type="button" onClick={() => setFocusMapRoomId(null)}>Clear Selection</button>
             </div>
           </div>
-          <div ref={mapperRef} className="scroll-target">
+          <div ref={mapperRef} id="section-blueprint" className="scroll-target">
             <BlueprintMapper token={token} projectId={projectId} blueprint={detail.project.blueprint} rooms={detail.rooms} focusRoomId={focusMapRoomId} onMapped={load} onNotify={onNotify} />
           </div>
         </section>
@@ -172,7 +188,7 @@ export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta, onN
           onPrint={() => window.print()}
         />
         <div className="primary-results-grid">
-          <div ref={suggestionsRef} className="scroll-target">
+          <div ref={suggestionsRef} id="section-suggestions" className="scroll-target">
             {suggestionError && <p className="error">{suggestionError}</p>}
             <SuggestionsView
               suggestions={suggestions}
@@ -184,12 +200,14 @@ export function ProjectDetailPage({ token, projectId, onBack, onProjectMeta, onN
               onGenerate={generateSuggestions}
             />
           </div>
-          <div>
+          <div id="section-safety" className="scroll-target">
             {safetyError && <p className="error">{safetyError}</p>}
             <SafetyChecklist items={safety} hasRooms={hasRooms} />
           </div>
         </div>
-        <Layout2D token={token} projectId={projectId} blueprint={detail.project.blueprint} rooms={detail.rooms} onMapRoom={focusRoomMapping} />
+        <div id="section-layout" className="scroll-target">
+          <Layout2D token={token} projectId={projectId} blueprint={detail.project.blueprint} rooms={detail.rooms} onMapRoom={focusRoomMapping} />
+        </div>
         <section className="panel summary-cta">
           <div>
             <span className="section-icon">PDF</span>

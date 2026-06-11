@@ -8,6 +8,9 @@ from pydantic import BaseModel
 
 app = FastAPI(title="Blueprint Processor", version="0.1.0")
 
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_IMAGE_DIMENSION = 8000
+
 
 class Detection(BaseModel):
     xPercent: float
@@ -83,13 +86,18 @@ async def process_blueprint(file: UploadFile = File(...)) -> list[Detection]:
     if file.content_type not in {"image/png", "image/jpeg", "application/octet-stream"}:
         raise HTTPException(status_code=400, detail="Only PNG and JPG blueprint images are supported")
 
-    content = await file.read()
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Blueprint image must be 10MB or smaller")
+
     image_bytes = np.frombuffer(content, dtype=np.uint8)
     image = cv2.imdecode(image_bytes, cv2.IMREAD_COLOR)
     if image is None:
         raise HTTPException(status_code=400, detail="Could not decode blueprint image")
 
     height, width = image.shape[:2]
+    if max(height, width) > MAX_IMAGE_DIMENSION:
+        raise HTTPException(status_code=400, detail=f"Blueprint image dimensions must be {MAX_IMAGE_DIMENSION}px or smaller")
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
     edges = cv2.Canny(blurred, 50, 150)

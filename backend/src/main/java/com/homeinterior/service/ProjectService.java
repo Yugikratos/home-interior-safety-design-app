@@ -8,6 +8,7 @@ import com.homeinterior.exception.ApiValidationException;
 import com.homeinterior.model.*;
 import com.homeinterior.repository.*;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -15,6 +16,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.core.io.FileSystemResource;
@@ -31,11 +34,15 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class ProjectService {
+    private static final Logger log = LoggerFactory.getLogger(ProjectService.class);
     private static final Set<String> ROOM_TYPES = Set.of("bedroom", "living room", "kitchen", "bathroom", "dining room");
     private static final Set<String> STYLES = Set.of("modern", "minimal", "classic", "industrial");
     private static final Set<String> BUDGETS = Set.of("low", "medium", "high");
     private static final Set<String> CONTENT_TYPES = Set.of("application/pdf", "image/png", "image/jpeg");
     private static final Set<String> EXTENSIONS = Set.of(".pdf", ".png", ".jpg", ".jpeg");
+    private static final byte[] PNG_MAGIC = {(byte) 0x89, 'P', 'N', 'G'};
+    private static final byte[] JPEG_MAGIC = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
+    private static final byte[] PDF_MAGIC = {'%', 'P', 'D', 'F'};
     private static final long MAX_UPLOAD_BYTES = 10L * 1024L * 1024L;
     private static final double DEFAULT_DETECTED_ROOM_LENGTH = 12.0;
     private static final double DEFAULT_DETECTED_ROOM_WIDTH = 10.0;
@@ -47,10 +54,11 @@ public class ProjectService {
     private final BlueprintRepository blueprintRepository;
     private final DesignPreferenceRepository preferenceRepository;
     private final AppProperties properties;
+    private final RestTemplate restTemplate;
 
     public ProjectService(ProjectRepository projectRepository, UserRepository userRepository, RoomRepository roomRepository,
                           FurnitureItemRepository furnitureItemRepository, BlueprintRepository blueprintRepository, DesignPreferenceRepository preferenceRepository,
-                          AppProperties properties) {
+                          AppProperties properties, RestTemplate restTemplate) {
         this.projectRepository = projectRepository;
         this.userRepository = userRepository;
         this.roomRepository = roomRepository;
@@ -58,6 +66,7 @@ public class ProjectService {
         this.blueprintRepository = blueprintRepository;
         this.preferenceRepository = preferenceRepository;
         this.properties = properties;
+        this.restTemplate = restTemplate;
     }
 
     public List<ProjectResponse> list(String email) {
@@ -320,13 +329,14 @@ public class ProjectService {
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
             HttpEntity<MultiValueMap<String, Object>> request = new HttpEntity<>(body, headers);
 
-            ResponseEntity<BlueprintDetectionResponse[]> response = new RestTemplate().postForEntity(
+            ResponseEntity<BlueprintDetectionResponse[]> response = restTemplate.postForEntity(
                     properties.getBlueprintProcessorUrl() + "/process-blueprint",
                     request,
                     BlueprintDetectionResponse[].class);
             BlueprintDetectionResponse[] responseBody = response.getBody();
             return responseBody == null ? List.of() : List.of(responseBody);
         } catch (Exception ex) {
+            log.warn("Blueprint detection request to {} failed", properties.getBlueprintProcessorUrl(), ex);
             throw new ApiValidationException("Could not process blueprint image");
         }
     }
@@ -410,6 +420,30 @@ public class ProjectService {
         if (!extensionAllowed || !contentTypeAllowed) {
             throw new ApiValidationException("Blueprint must be a PDF, PNG, JPG, or JPEG file");
         }
+        if (!hasAllowedMagicBytes(file)) {
+            throw new ApiValidationException("Blueprint file content does not match a PDF, PNG, or JPG file");
+        }
+    }
+
+    private boolean hasAllowedMagicBytes(MultipartFile file) {
+        try (InputStream in = file.getInputStream()) {
+            byte[] header = in.readNBytes(8);
+            return startsWith(header, PNG_MAGIC) || startsWith(header, JPEG_MAGIC) || startsWith(header, PDF_MAGIC);
+        } catch (IOException ex) {
+            return false;
+        }
+    }
+
+    private boolean startsWith(byte[] header, byte[] magic) {
+        if (header.length < magic.length) {
+            return false;
+        }
+        for (int i = 0; i < magic.length; i++) {
+            if (header[i] != magic[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void deletePreviousBlueprint(Path uploadDir, String previousFile, String currentFile) throws IOException {

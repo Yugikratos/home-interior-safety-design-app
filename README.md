@@ -283,11 +283,26 @@ Expected checks:
 - Unauthenticated `GET /projects` returns `401`.
 - `npm audit --audit-level=moderate` reports no moderate-or-higher vulnerabilities.
 
-## 9. Demo Flow
+## 9. Production Checklist
+
+The stack ships with production hardening enabled by default. Before deploying:
+
+- Set `JWT_SECRET` to a unique random value of at least 32 characters (`openssl rand -base64 48`). The backend refuses to start with a shorter secret and logs a warning if the development default is still in use.
+- Set `FRONTEND_ORIGIN` to the deployed frontend URL(s), comma-separated. CORS only allows the configured origins.
+- Set `SPRING_JPA_HIBERNATE_DDL_AUTO=validate` once the schema is stable so the app never mutates the production schema (consider adopting Flyway migrations as a follow-up).
+- Serve traffic over HTTPS behind a reverse proxy; the backend already emits HSTS, referrer-policy, and content-type protection headers, and the frontend nginx adds SPA security headers, gzip, and immutable asset caching.
+- Auth endpoints are rate limited per client IP (default 30 requests/minute, configurable via `AUTH_RATE_LIMIT_PER_MINUTE`; set `0` to disable).
+- Uploads are validated by extension, content type, and file magic bytes; the blueprint processor additionally caps payloads at 10MB and image dimensions at 8000px.
+- All containers run as non-root users, restart automatically (`unless-stopped`), and have healthchecks. PostgreSQL and the blueprint processor are bound to `127.0.0.1` only.
+- Migration note: if your `backend_uploads` volume predates the non-root images, fix its ownership once with `docker compose exec -u root backend chown -R appuser:appuser /app/uploads` (otherwise uploads fail with `AccessDeniedException`). Fresh volumes get correct ownership automatically.
+- Calls from the backend to the blueprint processor use a shared HTTP client with 5s connect / 30s read timeouts, so a stalled processor cannot exhaust request threads.
+- The backend shuts down gracefully (20s drain window) and returns sanitized error responses for unexpected failures while logging the full stack trace server-side.
+
+## 10. Demo Flow
 
 Register -> Login -> Create Project -> Upload Blueprint -> Auto Detect Rooms or Trace Rooms From Blueprint -> Refine Room Position With Drag/Resize -> Add Furniture or Auto Arrange -> Drag/Resize/Rotate Furniture -> Watch Spatial Room Score and Live Suggestions -> Save Preferences -> Generate Suggestions -> View Safety Recommendations -> View 2D Layout -> Print Summary.
 
-## 10. Sample Screenshots
+## 11. Sample Screenshots
 
 Screenshots can be added under the `assets/` folder after running the Phase 3 walkthrough.
 

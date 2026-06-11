@@ -11,12 +11,14 @@ import com.homeinterior.repository.FurnitureItemRepository;
 import com.homeinterior.repository.RoomRepository;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -211,6 +213,14 @@ public class LayoutScoringService {
         return clamp(score, 0, 100);
     }
 
+    /** Candidate layouts from the optimizer contain unsaved items with null ids. */
+    private List<Long> idsOf(FurnitureItem... items) {
+        return Arrays.stream(items)
+                .map(FurnitureItem::getId)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
     private double spacingAccuracy(List<FurnitureItem> furniture, List<LayoutSuggestionResponse> suggestions) {
         if (furniture.size() < 2) {
             return 82;
@@ -225,10 +235,10 @@ public class LayoutScoringService {
                 double delta = Math.abs(gap - ideal);
                 if (gap > 0 && gap < ideal * 0.55) {
                     score -= 12;
-                    suggestions.add(new LayoutSuggestionResponse("Move " + first.getType() + " and " + second.getType() + " farther apart for human clearance.", "improve", List.of(first.getId(), second.getId())));
+                    suggestions.add(new LayoutSuggestionResponse("Move " + first.getType() + " and " + second.getType() + " farther apart for human clearance.", "improve", idsOf(first, second)));
                 } else if (gap > ideal * 3.0 && relatedPair(first, second)) {
                     score -= 8;
-                    suggestions.add(new LayoutSuggestionResponse("Reduce the gap between " + first.getType() + " and " + second.getType() + " to improve usability.", "improve", List.of(first.getId(), second.getId())));
+                    suggestions.add(new LayoutSuggestionResponse("Reduce the gap between " + first.getType() + " and " + second.getType() + " to improve usability.", "improve", idsOf(first, second)));
                 } else {
                     score -= Math.min(8, delta * 0.15);
                 }
@@ -259,7 +269,7 @@ public class LayoutScoringService {
                 double overlap = overlapRatio(first, second);
                 if (overlap > OVERLAP_WARNING_THRESHOLD) {
                     penalty += 30 + overlap * 40;
-                    suggestions.add(new LayoutSuggestionResponse("Move or remove overlapping " + first.getType() + " and " + second.getType() + ".", "warning", List.of(first.getId(), second.getId())));
+                    suggestions.add(new LayoutSuggestionResponse("Move or remove overlapping " + first.getType() + " and " + second.getType() + ".", "warning", idsOf(first, second)));
                 }
             }
         }
@@ -275,11 +285,11 @@ public class LayoutScoringService {
         furniture.stream()
                 .filter(item -> !nearWall(item))
                 .limit(2)
-                .forEach(item -> suggestions.add(new LayoutSuggestionResponse("Move " + item.getType() + " closer to a wall for a cleaner layout.", "improve", List.of(item.getId()))));
+                .forEach(item -> suggestions.add(new LayoutSuggestionResponse("Move " + item.getType() + " closer to a wall for a cleaner layout.", "improve", idsOf(item))));
         furniture.stream()
                 .filter(item -> item.getWidthPercent() > item.getHeightPercent() * 1.8 && !nearWall(item))
                 .limit(1)
-                .forEach(item -> suggestions.add(new LayoutSuggestionResponse("Rotate " + item.getType() + " or align it with a wall to improve flow.", "improve", List.of(item.getId()))));
+                .forEach(item -> suggestions.add(new LayoutSuggestionResponse("Rotate " + item.getType() + " or align it with a wall to improve flow.", "improve", idsOf(item))));
         return clamp(score, 20, 100);
     }
 

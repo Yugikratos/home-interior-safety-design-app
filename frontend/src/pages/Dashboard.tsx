@@ -64,17 +64,27 @@ export function Dashboard({ token, onOpenProject }: { token: string; onOpenProje
     setDescription('');
   }
 
-  async function deleteProject(id: number) {
+  async function deleteProject(project: Project) {
+    if (!window.confirm(`Delete "${project.name}"? This removes its blueprint, rooms, and furniture and cannot be undone.`)) {
+      return;
+    }
     setError('');
     try {
-      await api.deleteProject(token, id);
-      setProjects((current) => current.filter((project) => project.id !== id));
-      if (editingId === id) {
+      await api.deleteProject(token, project.id);
+      setProjects((current) => current.filter((item) => item.id !== project.id));
+      if (editingId === project.id) {
         cancelEdit();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete project');
     }
+  }
+
+  function formatDate(value: string) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? ''
+      : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   }
 
   return (
@@ -100,22 +110,35 @@ export function Dashboard({ token, onOpenProject }: { token: string; onOpenProje
           {editingId && <button type="button" onClick={cancelEdit}>Cancel edit</button>}
         </form>
         <div className="project-grid">
-          {loading && <div className="empty-state">Loading projects...</div>}
-          {projects.map((project) => (
+          {loading && [0, 1, 2].map((index) => (
+            <div key={index} className="project-card skeleton-card" aria-hidden="true">
+              <div className="skeleton-line lg w-40" />
+              <div className="skeleton-line w-70" />
+              <div className="skeleton-line w-55" />
+              <div className="skeleton-line w-40" />
+            </div>
+          ))}
+          {!loading && projects.map((project) => (
             <article key={project.id} className="project-card">
               <button className="project-open" onClick={() => onOpenProject(project.id)}>
-                <span className="project-icon">PLAN</span>
+                <span className="project-icon">{project.name.slice(0, 2).toUpperCase()}</span>
                 <strong>{project.name}</strong>
                 <span>{project.description || 'No description'}</span>
                 <small>{project.blueprint ? `Blueprint: ${project.blueprint.originalFileName}` : 'No blueprint uploaded'}</small>
+                {formatDate(project.createdAt) && <small>Created {formatDate(project.createdAt)}</small>}
               </button>
               <div className="card-actions">
                 <button type="button" onClick={() => startEdit(project)}>Edit</button>
-                <button type="button" className="danger" onClick={() => deleteProject(project.id)}>Delete</button>
+                <button type="button" className="danger" onClick={() => deleteProject(project)}>Delete</button>
               </div>
             </article>
           ))}
-          {!loading && projects.length === 0 && <div className="empty-state">Create a project to start designing.</div>}
+          {!loading && projects.length === 0 && (
+            <div className="empty-state grand-empty">
+              <strong>No projects yet</strong>
+              <p>Create your first project on the left, then upload a blueprint to start mapping rooms and furniture.</p>
+            </div>
+          )}
         </div>
       </section>
     </main>

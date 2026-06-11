@@ -1,9 +1,10 @@
-export function TopHeader({ breadcrumb, title, status, roomsCount, onExport, onPrint, onGenerate }: {
+export function TopHeader({ breadcrumb, title, status, roomsCount, inProject, canGenerate, onPrint, onGenerate }: {
   breadcrumb: string;
   title: string;
   status: 'Active' | 'Draft';
   roomsCount: number;
-  onExport: () => void;
+  inProject: boolean;
+  canGenerate: boolean;
   onPrint: () => void;
   onGenerate: () => void;
 }) {
@@ -13,15 +14,28 @@ export function TopHeader({ breadcrumb, title, status, roomsCount, onExport, onP
         <span className="breadcrumb">{breadcrumb}</span>
         <div className="topbar-title-row">
           <strong>{title}</strong>
-          <span className={status === 'Active' ? 'status-badge active' : 'status-badge'}>{status}</span>
-          <span className="stat-pill">{roomsCount} rooms</span>
+          {inProject && (
+            <>
+              <span className={status === 'Active' ? 'status-badge active' : 'status-badge'}>{status}</span>
+              <span className="stat-pill">{roomsCount} {roomsCount === 1 ? 'room' : 'rooms'}</span>
+            </>
+          )}
         </div>
       </div>
-      <div className="topbar-actions">
-        <button type="button" onClick={onExport}>Export</button>
-        <button type="button" onClick={onPrint}>Print</button>
-        <button type="button" className="primary" onClick={onGenerate}>Generate Design</button>
-      </div>
+      {inProject && (
+        <div className="topbar-actions">
+          <button type="button" onClick={onPrint}>Print Summary</button>
+          <button
+            type="button"
+            className="primary"
+            disabled={!canGenerate}
+            title={canGenerate ? undefined : 'Add rooms and save preferences first'}
+            onClick={onGenerate}
+          >
+            Generate Design
+          </button>
+        </div>
+      )}
     </header>
   );
 }
