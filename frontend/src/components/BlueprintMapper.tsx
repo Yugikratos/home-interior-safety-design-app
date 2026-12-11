@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import type { Blueprint, FurnitureItem, Room, RoomLayoutScore } from '../types';
+import { clamp, clampFurniture as clampFurnitureTo, clampRect, hasMapping, overlapRatio, snapRectToGrid, snapValue } from '../utils/layout';
 
 type Draft = { x: number; y: number; width: number; height: number };
 type ImageFrame = { left: number; top: number; width: number; height: number };
@@ -33,14 +34,6 @@ const furnitureOptions = ['Bed', 'Sofa', 'Table', 'Wardrobe', 'TV unit'];
 const gridStep = 2.5;
 const snapThresholdPx = 8;
 const collisionThreshold = 0.2;
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function hasMapping(room: Room) {
-  return room.mapX != null && room.mapY != null && room.mapWidth != null && room.mapHeight != null;
-}
 
 function furnitureClass(type: string) {
   return type.toLowerCase().replace(/\s+/g, '-');
@@ -197,14 +190,7 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
   }
 
   function clampMapping(mapping: Draft): Draft {
-    const width = clamp(mapping.width, minRoomSize, 100);
-    const height = clamp(mapping.height, minRoomSize, 100);
-    return {
-      x: clamp(mapping.x, 0, 100 - width),
-      y: clamp(mapping.y, 0, 100 - height),
-      width,
-      height
-    };
+    return clampRect(mapping, minRoomSize);
   }
 
   function edgesOf(mapping: Draft) {
@@ -216,19 +202,6 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
       centerY: mapping.y + mapping.height / 2,
       bottom: mapping.y + mapping.height
     };
-  }
-
-  function snapValue(value: number, targets: number[], threshold: number) {
-    let best = value;
-    let bestDelta = threshold;
-    targets.forEach((target) => {
-      const delta = Math.abs(value - target);
-      if (delta <= bestDelta) {
-        best = target;
-        bestDelta = delta;
-      }
-    });
-    return best;
   }
 
   function collectSnapTargets(roomId: number) {
@@ -243,12 +216,7 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
   }
 
   function snapToGrid(mapping: Draft): Draft {
-    return {
-      x: Math.round(mapping.x / gridStep) * gridStep,
-      y: Math.round(mapping.y / gridStep) * gridStep,
-      width: Math.round(mapping.width / gridStep) * gridStep,
-      height: Math.round(mapping.height / gridStep) * gridStep
-    };
+    return snapRectToGrid(mapping, gridStep);
   }
 
   function applySnapping(roomId: number, mapping: Draft, kind: 'move' | 'resize', corner?: ResizeCorner) {
@@ -327,27 +295,13 @@ export function BlueprintMapper({ token, projectId, blueprint, rooms, focusRoomI
   }
 
   function hasHeavyOverlap(roomId: number, mapping: Draft) {
-    return rooms.filter((room) => room.id !== roomId && hasMapping(room)).some((room) => {
-      const other = getRoomMapping(room);
-      const overlapWidth = Math.max(0, Math.min(mapping.x + mapping.width, other.x + other.width) - Math.max(mapping.x, other.x));
-      const overlapHeight = Math.max(0, Math.min(mapping.y + mapping.height, other.y + other.height) - Math.max(mapping.y, other.y));
-      const overlapArea = overlapWidth * overlapHeight;
-      const roomArea = Math.max(mapping.width * mapping.height, 1);
-      return overlapArea / roomArea > collisionThreshold;
-    });
+    return rooms
+      .filter((room) => room.id !== roomId && hasMapping(room))
+      .some((room) => overlapRatio(mapping, getRoomMapping(room)) > collisionThreshold);
   }
 
   function clampFurniture(item: FurnitureItem): FurnitureItem {
-    const widthPercent = clamp(item.widthPercent, minFurnitureSize, 100);
-    const heightPercent = clamp(item.heightPercent, minFurnitureSize, 100);
-    return {
-      ...item,
-      xPercent: clamp(item.xPercent, 0, 100 - widthPercent),
-      yPercent: clamp(item.yPercent, 0, 100 - heightPercent),
-      widthPercent,
-      heightPercent,
-      rotationAngle: item.rotationAngle ?? 0
-    };
+    return clampFurnitureTo(item, minFurnitureSize);
   }
 
   function snapFurniture(item: FurnitureItem): FurnitureItem {

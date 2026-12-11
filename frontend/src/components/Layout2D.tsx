@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { hasMapping } from '../utils/layout';
 import type { Blueprint, Room } from '../types';
 
 type Shape = { room: Room; x: number; y: number; width: number; height: number; fill: string; mapped: boolean };
 
 const palette = ['#dbeafe', '#dcfce7', '#fef3c7', '#fce7f3', '#e0e7ff', '#ccfbf1', '#ffedd5'];
-
-function hasMapping(room: Room) {
-  return room.mapX != null && room.mapY != null && room.mapWidth != null && room.mapHeight != null;
-}
 
 function furnitureFor(room: Room) {
   const type = room.type.toLowerCase();

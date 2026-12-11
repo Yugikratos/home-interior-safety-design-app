@@ -12,3 +12,6 @@ backend/uploads/
 .idea/
 .vscode/
 *.log
+.venv*/
+__pycache__/
+.pytest_cache/
