@@ -16,8 +16,8 @@ flowchart LR
 
     subgraph Backend["Spring Boot services"]
         direction TB
-        API --> PS["ProjectService<br/>rooms, furniture, auto-arrange"]
-        API --> LS["LayoutScoringService<br/>24x24 grid, A* exit path,<br/>spacing, alignment, optimizer"]
+        API --> PS["ProjectService<br/>projects, rooms, furniture, uploads"]
+        API --> LS["LayoutScoringService<br/>24x24 grid, A* exit path,<br/>spacing, alignment,<br/>multi-candidate auto-arrange"]
         API --> SS["Safety + Suggestion services"]
     end
 
@@ -42,7 +42,7 @@ All four services run together with `docker compose up --build`.
 - **Hough-line wall detection.** The blueprint processor runs Canny edges, then probabilistic Hough lines, merges near-parallel segments within 12 px into single walls, and closes gaps morphologically before finding enclosed contours. This copes with hand-drawn or scanned plans where wall strokes are broken.
 - **Confidence scoring for detected rooms.** Each candidate contour gets a score from rectangularity (55%), relative area (30%) and corner count (15%), bounded to 0.35-0.98. Candidates are sorted by confidence and near-duplicates (over 60% overlap) are dropped, so the UI can show the most plausible rooms first and let the user correct the rest.
 - **A* walkability scoring.** Each room is rasterised to a 24x24 occupancy grid from its furniture. A* (with distance-to-wall as the heuristic) searches for a path from the room centre to any edge. A blocked path drops the safety score and raises a warning; a long, winding path lowers the movement-flow score.
-- **Multi-candidate auto-arrange.** The optimizer scores the current layout plus several template layouts for the room's furniture types with the same scoring function and persists the highest-scoring one, so optimizing never makes a room worse. A separate one-click auto-arrange uses room-type templates that adapt to narrow rooms.
+- **Multi-candidate auto-arrange.** Auto-arrange scores the current layout plus several candidate placements of the room's furniture types (seeded from the room type when the room is empty) with the same scoring function, and persists the highest-scoring one, so arranging never makes a room worse.
 - **Percent-based coordinates.** Rooms are stored relative to the blueprint image and furniture relative to its room, so layouts survive resizing and re-rendering.
 - **Ownership checks on every resource.** Every project-scoped endpoint, including rooms and furniture, resolves through the authenticated user, and other users' resources return 404 rather than 403.
 
@@ -50,7 +50,7 @@ All four services run together with `docker compose up --build`.
 
 | Component | Framework | What is covered |
 |---|---|---|
-| `backend/` | JUnit 5, MockMvc, H2 | Auth and validation, project ownership, uploads, layout scoring, A* blocked/clear exit paths, overlap penalties, auto-arrange templates, optimizer never worsening a layout, JWT issuing/expiry/tampering |
+| `backend/` | JUnit 5, MockMvc, H2 | Auth and validation, project ownership, uploads, layout scoring, A* blocked/clear exit paths, overlap penalties, auto-arrange seeding and bounds, optimizer never worsening a layout, JWT issuing/expiry/tampering |
 | `frontend/` | Vitest | Layout utilities: clamping, grid snapping, edge snapping, overlap ratio, furniture bounds |
 | `blueprint-processor/` | pytest | Line merging, confidence scoring, duplicate suppression, endpoint validation, room detection on a synthetic floor plan |
 

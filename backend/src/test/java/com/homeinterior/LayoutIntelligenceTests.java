@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 /**
  * Behaviour tests for the deterministic layout intelligence: layout scoring,
- * A* center-to-exit walkability, auto-arrange and the multi-candidate optimizer.
+ * A* center-to-exit walkability and the multi-candidate optimizer behind auto-arrange.
  * They go through the HTTP API so ownership checks and persistence are exercised too.
  */
 @SpringBootTest
@@ -112,9 +112,8 @@ class LayoutIntelligenceTests {
     }
 
     @Test
-    void autoArrangeReplacesFurnitureWithRoomTemplate() throws Exception {
+    void autoArrangeSeedsAnEmptyRoomFromItsRoomType() throws Exception {
         long roomId = addRoom("Bedroom", 14, 12);
-        addFurniture(roomId, "Sofa", 40, 40, 20, 20);
 
         mockMvc.perform(post("/projects/" + projectId + "/rooms/" + roomId + "/furniture/auto-arrange")
                         .header("Authorization", bearer()))
@@ -124,14 +123,22 @@ class LayoutIntelligenceTests {
     }
 
     @Test
-    void autoArrangeUsesCompactTemplateForNarrowRoom() throws Exception {
-        long roomId = addRoom("Bedroom", 20, 10);
+    void autoArrangeKeepsTheRoomsFurnitureTypesInsideBounds() throws Exception {
+        long roomId = addRoom("Living Room", 15, 15);
+        addFurniture(roomId, "Sofa", 40, 40, 30, 22);
+        addFurniture(roomId, "TV unit", 45, 45, 26, 12);
 
-        mockMvc.perform(post("/projects/" + projectId + "/rooms/" + roomId + "/furniture/auto-arrange")
+        MvcResult result = mockMvc.perform(post("/projects/" + projectId + "/rooms/" + roomId + "/furniture/auto-arrange")
                         .header("Authorization", bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[*].type", containsInAnyOrder("Bed", "Wardrobe")));
+                .andExpect(jsonPath("$[*].type", containsInAnyOrder("Sofa", "TV unit")))
+                .andReturn();
+
+        for (JsonNode item : json(result)) {
+            assertThat(item.get("xPercent").asDouble() + item.get("widthPercent").asDouble()).isLessThanOrEqualTo(100.0);
+            assertThat(item.get("yPercent").asDouble() + item.get("heightPercent").asDouble()).isLessThanOrEqualTo(100.0);
+        }
     }
 
     @Test
