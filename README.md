@@ -5,7 +5,7 @@
 
 **Upload a floor plan, get rooms detected, arrange furniture, and see live safety and walkability scores for every room.**
 
-Planning a room layout usually means guessing whether there is enough clearance to move around, whether an exit path is blocked, and whether furniture is crammed together. This full-stack app turns a blueprint image into a working floor plan: an OpenCV service proposes room boundaries with a confidence score, the user refines them, and a Spring Boot API scores each room layout on a grid with A* pathfinding, human spacing rules and wall alignment. It can auto-arrange a room from templates or search several candidate layouts and keep the best one, then produces suggestions, a safety checklist and a printable summary. All "intelligence" is deterministic geometry, not an ML model, so every score is explainable.
+Planning a room layout usually means guessing whether there is enough clearance to move around, whether an exit path is blocked, and whether furniture is crammed together. This full-stack app turns a blueprint image into a working floor plan: an OpenCV service proposes room boundaries with a confidence score, the user refines them, and a Spring Boot API scores each room layout on a grid with A* pathfinding, human spacing rules and wall alignment. Auto-arrange searches several candidate layouts and keeps the best-scoring one, and the app produces suggestions, a safety checklist and a printable summary. All "intelligence" is deterministic geometry, not an ML model, so every score is explainable.
 
 ## Architecture
 
