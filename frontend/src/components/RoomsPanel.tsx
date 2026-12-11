@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
+import { hasMapping } from '../utils/layout';
 import type { Room } from '../types';
-
-function hasMapping(room: Room) {
-  return room.mapX != null && room.mapY != null && room.mapWidth != null && room.mapHeight != null;
-}
 
 function RoomCard({ room, onEdit, onDelete, deleting }: {
   room: Room;

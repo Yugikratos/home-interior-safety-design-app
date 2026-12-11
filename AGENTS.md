@@ -37,7 +37,7 @@ Room and furniture layout coordinates are persisted as percentages. Keep bluepri
 
 Backend tests use Spring Boot Test, JUnit 5, Spring Security Test, MockMvc, and H2. Add tests for validation, ownership checks, authentication, uploads, and service behavior when changing backend APIs.
 
-Frontend currently relies on TypeScript build checks. If adding a test runner, place component tests near components or under `frontend/src/__tests__`.
+Frontend unit tests use Vitest (`npm test`) and live under `frontend/src/__tests__`; keep pure layout math in `frontend/src/utils/layout.ts` so it stays testable. Blueprint processor tests use pytest under `blueprint-processor/tests`.
 
 ## Commit & Pull Request Guidelines
 

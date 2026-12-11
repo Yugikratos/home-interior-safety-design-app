@@ -1,6 +1,60 @@
 # Home Interior & Safety Design App
 
-Phase 3 Spatial Intelligence MVP for uploading home blueprints, detecting likely room areas from image blueprints, tracing rooms manually, refining mapped rooms, arranging furniture interactively or automatically, then viewing spatially aware interior suggestions, safety recommendations, a polished 2D SVG layout, and a printable design summary.
+[![CI](https://github.com/Yugikratos/home-interior-safety-design-app/actions/workflows/ci.yml/badge.svg)](https://github.com/Yugikratos/home-interior-safety-design-app/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+**Upload a floor plan, get rooms detected, arrange furniture, and see live safety and walkability scores for every room.**
+
+Planning a room layout usually means guessing whether there is enough clearance to move around, whether an exit path is blocked, and whether furniture is crammed together. This full-stack app turns a blueprint image into a working floor plan: an OpenCV service proposes room boundaries with a confidence score, the user refines them, and a Spring Boot API scores each room layout on a grid with A* pathfinding, human spacing rules and wall alignment. Auto-arrange searches several candidate layouts and keeps the best-scoring one, and the app produces suggestions, a safety checklist and a printable summary. All "intelligence" is deterministic geometry, not an ML model, so every score is explainable.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["Browser"] --> FE["React + TypeScript SPA<br/>(Vite, nginx)"]
+    FE -->|"REST + JWT bearer token"| API["Spring Boot API<br/>Spring Security, JWT filter,<br/>auth rate limiting"]
+
+    subgraph Backend["Spring Boot services"]
+        direction TB
+        API --> PS["ProjectService<br/>projects, rooms, furniture, uploads"]
+        API --> LS["LayoutScoringService<br/>24x24 grid, A* exit path,<br/>spacing, alignment,<br/>multi-candidate auto-arrange"]
+        API --> SS["Safety + Suggestion services"]
+    end
+
+    PS --> DB[("PostgreSQL<br/>users, projects, rooms, furniture")]
+    PS --> FS[("Local blueprint storage<br/>PDF / PNG / JPG, 10 MB max")]
+    API -->|"multipart image"| BP["Blueprint processor<br/>FastAPI + OpenCV<br/>Canny, Hough lines, contours"]
+    BP -->|"room boxes + confidence"| API
+```
+
+All four services run together with `docker compose up --build`.
+
+## Screenshots
+
+| Blueprint with detected rooms | Interactive furniture editing | Room score and safety checklist |
+|---|---|---|
+| ![Blueprint layout](assets/blueprint-layout.png) | ![Furniture editing](assets/furniture-editing.png) | ![Suggestions and safety](assets/suggestions-safety.png) |
+
+*Placeholders: screenshots still to be captured (see [Sample Screenshots](#11-sample-screenshots) for the full list and how to capture them).*
+
+## Engineering decisions
+
+- **Hough-line wall detection.** The blueprint processor runs Canny edges, then probabilistic Hough lines, merges near-parallel segments within 12 px into single walls, and closes gaps morphologically before finding enclosed contours. This copes with hand-drawn or scanned plans where wall strokes are broken.
+- **Confidence scoring for detected rooms.** Each candidate contour gets a score from rectangularity (55%), relative area (30%) and corner count (15%), bounded to 0.35-0.98. Candidates are sorted by confidence and near-duplicates (over 60% overlap) are dropped, so the UI can show the most plausible rooms first and let the user correct the rest.
+- **A* walkability scoring.** Each room is rasterised to a 24x24 occupancy grid from its furniture. A* (with distance-to-wall as the heuristic) searches for a path from the room centre to any edge. A blocked path drops the safety score and raises a warning; a long, winding path lowers the movement-flow score.
+- **Multi-candidate auto-arrange.** Auto-arrange scores the current layout plus several candidate placements of the room's furniture types (seeded from the room type when the room is empty) with the same scoring function, and persists the highest-scoring one, so arranging never makes a room worse.
+- **Percent-based coordinates.** Rooms are stored relative to the blueprint image and furniture relative to its room, so layouts survive resizing and re-rendering.
+- **Ownership checks on every resource.** Every project-scoped endpoint, including rooms and furniture, resolves through the authenticated user, and other users' resources return 404 rather than 403.
+
+## Tests
+
+| Component | Framework | What is covered |
+|---|---|---|
+| `backend/` | JUnit 5, MockMvc, H2 | Auth and validation, project ownership, uploads, layout scoring, A* blocked/clear exit paths, overlap penalties, auto-arrange seeding and bounds, optimizer never worsening a layout, JWT issuing/expiry/tampering |
+| `frontend/` | Vitest | Layout utilities: clamping, grid snapping, edge snapping, overlap ratio, furniture bounds |
+| `blueprint-processor/` | pytest | Line merging, confidence scoring, duplicate suppression, endpoint validation, room detection on a synthetic floor plan |
+
+GitHub Actions runs all three on every push and pull request (`.github/workflows/ci.yml`).
 
 ## 1. Overview
 
@@ -245,6 +299,16 @@ cd backend
 mvn test
 ```
 
+Blueprint processor:
+
+```powershell
+cd blueprint-processor
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 If Maven is not installed locally:
 
 ```powershell
@@ -259,6 +323,7 @@ Run frontend commands from the `frontend/` directory:
 ```powershell
 cd frontend
 npm install
+npm test
 npm run build
 npm audit --audit-level=moderate
 ```
@@ -364,3 +429,7 @@ Screenshots can be added under the `assets/` folder after running the Phase 3 wa
 - Open each page and save screenshots into `/assets`.
 
 Screenshots are intentionally not generated automatically because they depend on local browser rendering and sample blueprint data.
+
+## License
+
+[MIT](LICENSE)
