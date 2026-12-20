@@ -8,7 +8,7 @@ This repository contains a Phase 3 full-stack MVP.
 - `backend/`: Spring Boot Java app. Source lives in `backend/src/main/java/com/homeinterior`, organized by `controller`, `service`, `repository`, `model`, `dto`, `security`, `config`, and `exception`.
 - `blueprint-processor/`: Python FastAPI service using OpenCV for blueprint room detection with edges, Hough wall lines, contours, and confidence scoring.
 - `backend/src/test`: Spring Boot tests and test configuration.
-- `assets/`: README screenshot placeholders and presentation images.
+- `docs/screenshots/`: screenshots used in the README.
 - `docker-compose.yml`: PostgreSQL, backend, frontend, and blueprint processor services.
 - `.env.example`: safe sample environment values. Do not commit `.env`.
 

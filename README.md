@@ -31,18 +31,18 @@ All four services run together with `docker compose up --build`.
 
 ## Screenshots
 
-| Blueprint with detected rooms | Interactive furniture editing | Room score and safety checklist |
+| Blueprint with detected rooms | Furniture layout with scores | Safety recommendations |
 |---|---|---|
-| ![Blueprint layout](assets/blueprint-layout.png) | ![Furniture editing](assets/furniture-editing.png) | ![Suggestions and safety](assets/suggestions-safety.png) |
+| ![Floor plan with four auto-detected rooms outlined](docs/screenshots/blueprint-detected-rooms.png) | ![Furnished rooms with the live room score breakdown](docs/screenshots/furniture-layout-scores.png) | ![Safety checklist grouped by category with priorities](docs/screenshots/safety-recommendations.png) |
 
-*Placeholders: screenshots still to be captured (see [Sample Screenshots](#11-sample-screenshots) for the full list and how to capture them).*
+*Captured from the running app with a synthetic floor plan and a demo account.*
 
 ## Engineering decisions
 
 - **Hough-line wall detection.** The blueprint processor runs Canny edges, then probabilistic Hough lines, merges near-parallel segments within 12 px into single walls, and closes gaps morphologically before finding enclosed contours. This copes with hand-drawn or scanned plans where wall strokes are broken.
 - **Confidence scoring for detected rooms.** Each candidate contour gets a score from rectangularity (55%), relative area (30%) and corner count (15%), bounded to 0.35-0.98. Candidates are sorted by confidence and near-duplicates (over 60% overlap) are dropped, so the UI can show the most plausible rooms first and let the user correct the rest.
 - **A* walkability scoring.** Each room is rasterised to a 24x24 occupancy grid from its furniture. A* (with distance-to-wall as the heuristic) searches for a path from the room centre to any edge. A blocked path drops the safety score and raises a warning; a long, winding path lowers the movement-flow score.
-- **Multi-candidate auto-arrange.** Auto-arrange scores the current layout plus several candidate placements of the room's furniture types (seeded from the room type when the room is empty) with the same scoring function, and persists the highest-scoring one, so arranging never makes a room worse.
+- **Multi-candidate auto-arrange.** Auto-arrange scores the current layout plus several candidate placements of the room's furniture types (for an empty room, default items for its room type) with the same scoring function, and persists the highest-scoring one, so arranging never makes a room worse.
 - **Percent-based coordinates.** Rooms are stored relative to the blueprint image and furniture relative to its room, so layouts survive resizing and re-rendering.
 - **Ownership checks on every resource.** Every project-scoped endpoint, including rooms and furniture, resolves through the authenticated user, and other users' resources return 404 rather than 403.
 
@@ -64,7 +64,7 @@ GitHub Actions runs all three on every push and pull request (`.github/workflows
 - Lets each user manage their own interior design projects.
 - Stores blueprint uploads locally.
 - Generates layout-aware design suggestions and safety recommendations.
-- Displays rooms in a polished 2D SVG layout with furniture placeholders and safety markers.
+- Displays rooms in a polished 2D SVG layout with furniture shapes and safety markers.
 - Lets users trace new rooms directly from PNG/JPG blueprints.
 - Supports manual blueprint mapping for image blueprints.
 - Provides an OpenCV blueprint processing service with edge detection, Hough line wall detection, enclosed contour filtering, and confidence scoring.
@@ -366,69 +366,6 @@ The stack ships with production hardening enabled by default. Before deploying:
 ## 10. Demo Flow
 
 Register -> Login -> Create Project -> Upload Blueprint -> Auto Detect Rooms or Trace Rooms From Blueprint -> Refine Room Position With Drag/Resize -> Add Furniture or Auto Arrange -> Drag/Resize/Rotate Furniture -> Watch Spatial Room Score and Live Suggestions -> Save Preferences -> Generate Suggestions -> View Safety Recommendations -> View 2D Layout -> Print Summary.
-
-## 11. Sample Screenshots
-
-Screenshots can be added under the `assets/` folder after running the Phase 3 walkthrough.
-
-### Dashboard
-
-![Dashboard](assets/dashboard.png)
-
-### Project Detail
-
-![Project Detail](assets/project-detail.png)
-
-### Blueprint Preview With 2D Layout
-
-![Blueprint Layout](assets/blueprint-layout.png)
-
-### Partial Mapping Fallback Layout
-
-![Partial Mapping Layout](assets/partial-mapping-layout.png)
-
-### Manual Blueprint Mapping
-
-![Manual Mapping](assets/manual-mapping.png)
-
-### Interactive Furniture Layout Editing
-
-![Furniture Editing](assets/furniture-editing.png)
-
-### Trace Rooms From Blueprint
-
-![Blueprint Tracing](assets/blueprint-tracing.png)
-
-### Phase 3 Result Dashboard
-
-![Result Dashboard](assets/result-dashboard.png)
-
-### Suggestions And Safety Checklist
-
-![Suggestions Safety](assets/suggestions-safety.png)
-
-### Printable Summary
-
-![Printable Summary](assets/print-summary.png)
-
-### How To Capture Screenshots
-
-- Run the app with `docker compose up -d`.
-- Open `http://localhost:5173`.
-- Register or log in.
-- Create a sample project.
-- Upload a sample blueprint.
-- Click `Auto Detect Rooms` on a PNG/JPG blueprint, or use Trace new room.
-- Draw room rectangles in Manual Blueprint Mapping.
-- Use `Map this room` from the 2D layout for any unmapped rooms.
-- Select a mapped room and add furniture or click `Auto Arrange` from the Add Furniture panel.
-- Move or resize furniture and capture the live Room Score card and issue highlights.
-- Drag, resize, rotate, and delete furniture items to capture the interactive layout editor.
-- Save preferences.
-- Generate suggestions.
-- Open each page and save screenshots into `/assets`.
-
-Screenshots are intentionally not generated automatically because they depend on local browser rendering and sample blueprint data.
 
 ## License
 
